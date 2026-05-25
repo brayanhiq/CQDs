@@ -1,0 +1,783 @@
+
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Carbon Quantum Dots — Simulador</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{ --bg:#03040e; --panel:#06091a; --border:#0d1430; --text:#c8d8f8; --muted:#263558; }
+*,*::before,*::after{ box-sizing:border-box; margin:0; padding:0; }
+html,body{ width:100%; height:100%; overflow:hidden; }
+body{ background:var(--bg); color:var(--text); font-family:'Space Mono',monospace; display:flex; flex-direction:column; }
+
+header{ display:flex; align-items:center; gap:12px; padding:9px 20px; flex-shrink:0; border-bottom:1px solid var(--border); background:rgba(3,4,14,.98); z-index:10; }
+#header-dot{ width:10px; height:10px; border-radius:50%; background:#4488ff; box-shadow:0 0 12px #4488ff; transition:background .4s,box-shadow .4s; flex-shrink:0; }
+header h1{ font-family:'Syne',sans-serif; font-size:13px; font-weight:800; letter-spacing:4px; text-transform:uppercase; color:#6a8ac0; }
+#header-size{ font-size:10px; color:var(--muted); margin-left:8px; transition:color .3s; }
+header span.tagline{ margin-left:auto; font-size:9px; color:var(--muted); letter-spacing:2px; }
+
+.main{ display:flex; flex:1; min-height:0; }
+#canvas-wrap{ flex:1; position:relative; min-width:0; overflow:hidden; background:#020307; }
+#canvas-wrap canvas{ display:block; }
+
+#lambda-badge{ position:absolute; top:14px; left:16px; background:rgba(3,4,14,.82); border:1px solid var(--border); border-radius:8px; padding:9px 14px; pointer-events:none; z-index:2; }
+#lambda-badge .lbl{ font-size:8px; letter-spacing:3px; color:var(--muted); }
+#lambda-badge .val{ font-family:'Syne',sans-serif; font-size:26px; font-weight:800; color:#fff; line-height:1.1; }
+#lambda-badge .unit{ font-size:11px; color:var(--muted); }
+#size-badge{ position:absolute; top:14px; right:16px; background:rgba(3,4,14,.82); border:1px solid var(--border); border-radius:8px; padding:9px 14px; pointer-events:none; z-index:2; text-align:right; }
+#size-badge .lbl{ font-size:8px; letter-spacing:3px; color:var(--muted); }
+#size-badge .val{ font-family:'Syne',sans-serif; font-size:20px; font-weight:800; transition:color .3s; }
+#size-badge .unit{ font-size:10px; color:var(--muted); }
+#drag-hint{ position:absolute; bottom:12px; left:50%; transform:translateX(-50%); font-size:8px; letter-spacing:3px; color:#151e3a; pointer-events:none; text-transform:uppercase; z-index:2; }
+
+.panel{ width:300px; background:var(--panel); border-left:1px solid var(--border); display:flex; flex-direction:column; overflow-y:auto; padding:16px 14px; gap:16px; flex-shrink:0; }
+.panel::-webkit-scrollbar{ width:3px; }
+.panel::-webkit-scrollbar-thumb{ background:var(--border); border-radius:2px; }
+.section-label{ font-size:8px; letter-spacing:3px; text-transform:uppercase; color:var(--muted); margin-bottom:7px; }
+
+#wl-display{ font-family:'Syne',sans-serif; font-size:40px; font-weight:800; line-height:1; transition:color .25s,text-shadow .25s; margin-bottom:3px; }
+#wl-region{ font-size:10px; margin-bottom:10px; transition:color .25s; }
+input[type=range]{ -webkit-appearance:none; width:100%; height:5px; border-radius:3px; outline:none; cursor:pointer; }
+input[type=range]::-webkit-slider-thumb{ -webkit-appearance:none; width:17px; height:17px; border-radius:50%; background:#fff; box-shadow:0 0 0 3px rgba(255,255,255,.12),0 0 12px rgba(255,255,255,.4); cursor:pointer; }
+.slider-ticks{ display:flex; justify-content:space-between; font-size:8px; color:var(--muted); margin-top:4px; }
+
+.info-grid{ display:grid; grid-template-columns:1fr 1fr; gap:7px; }
+.info-card{ background:#050810; border:1px solid var(--border); border-radius:7px; padding:9px 11px; }
+.info-card .lbl{ font-size:8px; letter-spacing:2px; color:var(--muted); margin-bottom:3px; }
+.info-card .val{ font-family:'Syne',sans-serif; font-size:15px; font-weight:700; transition:color .25s; }
+.info-card .unit{ font-size:9px; color:var(--muted); }
+
+#spectrum-bar-wrap{ position:relative; margin-bottom:5px; }
+#spectrum-bar{ height:18px; border-radius:4px; background:linear-gradient(to right,#7b00d4 0%,#4400ff 8%,#0040ff 16%,#0088ff 24%,#00ccff 33%,#00ff88 42%,#88ff00 52%,#ffee00 60%,#ffaa00 68%,#ff5500 76%,#ff2200 84%,#cc0000 100%); }
+#spectrum-marker{ position:absolute; top:-4px; width:2px; height:26px; background:white; border-radius:2px; box-shadow:0 0 6px white,0 0 16px white; transform:translateX(-50%); transition:left .08s; }
+.spectrum-ticks{ display:flex; justify-content:space-between; font-size:8px; color:var(--muted); margin-top:3px; }
+
+#swatch-row{ display:flex; align-items:center; gap:11px; }
+#color-swatch{ width:44px; height:44px; border-radius:50%; flex-shrink:0; transition:background .25s,box-shadow .25s; }
+#swatch-info{ font-size:10px; line-height:1.9; color:#2a4a72; }
+#swatch-info b{ transition:color .25s; }
+
+#presets{ display:flex; flex-wrap:wrap; gap:5px; }
+.preset-btn{ border-radius:4px; padding:4px 8px; font-family:'Space Mono',monospace; font-size:8px; cursor:pointer; transition:all .2s; letter-spacing:1px; }
+.preset-btn:hover{ transform:translateY(-1px); }
+
+#band-diagram{ background:#040710; border:1px solid var(--border); border-radius:8px; padding:12px; }
+#band-svg-wrap{ position:relative; width:100%; height:160px; }
+#band-svg{ width:100%; height:100%; }
+.band-theory{ font-size:9px; line-height:1.75; color:#243550; margin-top:10px; }
+.band-theory b{ color:#3a6090; }
+
+.q-note{ background:#040710; border:1px solid var(--border); border-radius:7px; padding:11px; font-size:9px; line-height:1.8; color:#1e3050; }
+.q-note b{ color:#3a5a88; }
+
+#emission-bar{ height:68px; background:rgba(2,3,10,.98); border-top:1px solid var(--border); padding:5px 18px 0; display:flex; align-items:flex-end; gap:1px; flex-shrink:0; }
+.em-col{ flex:1; border-radius:2px 2px 0 0; min-height:2px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div id="header-dot"></div>
+  <h1>Carbon Quantum Dots Projeto Mestrado BrayanH</h1>
+  <span id="header-size" style="color:#3a5a88">d = 3,2 nm</span>
+  <span class="tagline">Simulador CQDs · 375 – 775 nm</span>
+</header>
+
+<div class="main">
+  <div id="canvas-wrap">
+    <div id="lambda-badge">
+      <div class="lbl">λ EMISSÃO</div>
+      <div class="val" id="badge-wl">575<span class="unit"> nm</span></div>
+    </div>
+    <div id="size-badge">
+      <div class="lbl">DIÂMETRO CQD</div>
+      <div class="val" id="badge-diam" style="color:#ffdd00">3,2<span class="unit"> nm</span></div>
+    </div>
+    <div id="drag-hint">⟳ Arraste para rotar</div>
+  </div>
+
+  <div class="panel">
+
+    <!-- SLIDER -->
+    <div>
+      <div class="section-label">Comprimento de Onda Emitido</div>
+      <div id="wl-display">575 <span style="font-size:16px;color:var(--muted)">nm</span></div>
+      <div id="wl-region" style="color:#ffaa00">Amarelo</div>
+      <input type="range" id="wl-slider" min="375" max="775" step="1" value="575">
+      <div class="slider-ticks"><span>375</span><span>475</span><span>575</span><span>675</span><span>775 nm</span></div>
+    </div>
+
+    <!-- PROPRIEDADES -->
+    <div>
+      <div class="section-label">Propriedades do CQD</div>
+      <div class="info-grid">
+        <div class="info-card"><div class="lbl">DIÂMETRO</div><div class="val" id="card-diam">3,2<span class="unit"> nm</span></div></div>
+        <div class="info-card"><div class="lbl">ENERGIA</div><div class="val" id="card-energy">2,16<span class="unit"> eV</span></div></div>
+        <div class="info-card"><div class="lbl">FREQUÊNCIA</div><div class="val" id="card-freq">5,22<span class="unit"> ×10¹⁴</span></div></div>
+        <div class="info-card"><div class="lbl">BAND GAP</div><div class="val" id="card-bg">2,2<span class="unit"> eV</span></div></div>
+      </div>
+    </div>
+
+    <!-- COR -->
+    <div>
+      <div class="section-label">Cor de Emissão</div>
+      <div id="swatch-row">
+        <div id="color-swatch"></div>
+        <div id="swatch-info">Região: <b id="sw-region" style="color:#ffaa00">Amarelo</b><br>RGB: <b id="sw-rgb">#ffdd00</b><br>Percepção: <b id="sw-perc">Alta</b></div>
+      </div>
+    </div>
+
+    <!-- ESPECTRO -->
+    <div>
+      <div class="section-label">Espectro Visível</div>
+      <div id="spectrum-bar-wrap"><div id="spectrum-bar"></div><div id="spectrum-marker" style="left:50%"></div></div>
+      <div class="spectrum-ticks"><span>UV</span><span>Violeta</span><span>Verde</span><span>Vermelho</span><span>IV</span></div>
+    </div>
+
+    <!-- DIAGRAMA DE BANDAS -->
+    <div id="band-diagram">
+      <div class="section-label">Teoria de Bandas</div>
+      <div id="band-svg-wrap">
+        <svg id="band-svg" viewBox="0 0 260 155" xmlns="http://www.w3.org/2000/svg">
+          <rect width="260" height="155" fill="transparent"/>
+          <rect x="20" y="110" width="100" height="18" rx="3" fill="#0a1830" stroke="#1a3060" stroke-width="1"/>
+          <text x="70" y="122" text-anchor="middle" font-size="7" fill="#2a4a80" font-family="Space Mono">Banda de Valência</text>
+          <rect id="cond-band" x="20" y="28" width="100" height="18" rx="3" fill="#0a1830" stroke="#1a3060" stroke-width="1"/>
+          <text id="cond-label" x="70" y="40" text-anchor="middle" font-size="7" fill="#2a4a80" font-family="Space Mono">Banda de Condução</text>
+          <text x="14" y="122" text-anchor="end" font-size="6.5" fill="#1a3050" font-family="Space Mono">BV</text>
+          <text x="14" y="40"  text-anchor="end" font-size="6.5" fill="#1a3050" font-family="Space Mono">BC</text>
+          <line id="gap-line" x1="128" y1="46" x2="128" y2="110" stroke="#1a3060" stroke-width="1" stroke-dasharray="3,2"/>
+          <text id="gap-text" x="145" y="80" font-size="7" fill="#2a5080" font-family="Space Mono">Eg = 2,16 eV</text>
+          <line x1="40" y1="108" x2="40" y2="48" stroke="#5566cc" stroke-width="1.5" stroke-dasharray="2,2"/>
+          <polygon points="40,45 37,52 43,52" fill="#5566cc"/>
+          <text x="22" y="80" font-size="6" fill="#3a4a90" font-family="Space Mono">UV</text>
+          <text x="22" y="88" font-size="6" fill="#3a4a90" font-family="Space Mono">exc.</text>
+          <g id="emit-arrow-group">
+            <line id="emit-line" x1="85" y1="46" x2="85" y2="108" stroke="#ffdd00" stroke-width="2"/>
+            <polygon id="emit-tip" points="85,111 82,104 88,104" fill="#ffdd00"/>
+            <text id="emit-label" x="90" y="85" font-size="6.5" fill="#ffdd00" font-family="Space Mono">hν</text>
+            <text id="emit-wl" x="90" y="94" font-size="6" fill="#886600" font-family="Space Mono">575 nm</text>
+          </g>
+          <circle id="elec-excited" cx="85" cy="37" r="5" fill="#4488ff" opacity="0.9"/>
+          <text x="85" y="40" text-anchor="middle" font-size="6" fill="white" font-family="Space Mono">e⁻</text>
+          <circle id="hole-circle" cx="85" cy="119" r="5" fill="transparent" stroke="#4488ff" stroke-width="1.5" opacity="0.9"/>
+          <text x="85" y="122" text-anchor="middle" font-size="6" fill="#4488ff" font-family="Space Mono">h⁺</text>
+          <line id="e1-level" x1="140" y1="105" x2="230" y2="105" stroke="#1a4070" stroke-width="1"/>
+          <line id="e2-level" x1="140" y1="88"  x2="230" y2="88"  stroke="#1a4070" stroke-width="1"/>
+          <line id="e3-level" x1="140" y1="72"  x2="230" y2="72"  stroke="#1a3a60" stroke-width="1" stroke-dasharray="3,2"/>
+          <line id="h1-level" x1="140" y1="118" x2="230" y2="118" stroke="#1a4070" stroke-width="1"/>
+          <text x="232" y="108" font-size="6" fill="#2a5080" font-family="Space Mono">E₁</text>
+          <text x="232" y="91"  font-size="6" fill="#2a5080" font-family="Space Mono">E₂</text>
+          <text x="232" y="75"  font-size="6" fill="#1a3a60" font-family="Space Mono">E₃</text>
+          <text x="232" y="121" font-size="6" fill="#2a5080" font-family="Space Mono">H₁</text>
+          <circle id="elec-e1" cx="160" cy="105" r="3.5" fill="#4488ff" opacity="0.7"/>
+          <circle id="elec-e2" cx="175" cy="88"  r="3"   fill="#4488ff" opacity="0.4"/>
+          <line x1="135" y1="130" x2="135" y2="25" stroke="#0d1a38" stroke-width="1"/>
+          <polygon points="135,23 132,30 138,30" fill="#0d1a38"/>
+          <text x="133" y="21" font-size="6" fill="#1a2a48" font-family="Space Mono" text-anchor="middle">E</text>
+          <text x="185" y="148" font-size="6.5" fill="#1a3050" font-family="Space Mono" text-anchor="middle">Níveis discretos (confinamento Q.)</text>
+        </svg>
+      </div>
+      <div class="band-theory">
+        Num CQD de carbono, o <b>confinamento quântico</b> torna os níveis de
+        energia <b>discretos</b>. Ao absorver um fóton UV, um elétron salta para
+        a banda de condução (BC) deixando um <b>lacuna h⁺</b> na banda de
+        valência (BV). Ao se recombinar, emite um <b>fóton visível</b>:
+        <span style="font-family:'Space Mono'"> E = hc/λ ≈ Eg</span>.<br>
+        CQDs <b id="theory-size" style="color:#7777ff">pequenos</b> → Eg
+        <b>maior</b> → λ <b id="theory-color" style="color:#7777ff">azul</b>.
+      </div>
+    </div>
+
+    <!-- PRESETS -->
+    <div>
+      <div class="section-label">Presets λ</div>
+      <div id="presets"></div>
+    </div>
+
+    <!-- NOTA ESTRUTURA CRISTALINA -->
+    <div class="q-note">
+      <b>Estrutura Cristalina sp²</b><br>
+      O CQD é modelado com a rede hexagonal do grafeno (<b>sp²</b>). Os átomos
+      de carbono formam hexágonos de 0,142 nm de lado. O tamanho do ponto
+      (<b id="note-diam" style="color:#ffaa00">3,2 nm</b>) define o gap:
+      <b id="note-gap" style="color:#ffaa00">Eg ≈ 2,16 eV</b>.<br>
+      Fluorescência: excitação UV → relaxação → emissão visível.
+    </div>
+
+  </div>
+</div>
+
+<div id="emission-bar"></div>
+
+<script>
+// ══════════════════════════════════════════════
+//  FÍSICA
+// ══════════════════════════════════════════════
+function wlToDiameter(wl){ return 1+(wl-375)*9/400; }
+function wlToEnergy(wl)  { return 1240/wl; }
+function wlToFreq(wl)    { return (3e8/(wl*1e-9))/1e14; }
+function getRegion(wl)   { return wl<450?"Violeta":wl<495?"Azul":wl<570?"Verde":wl<590?"Amarelo":wl<625?"Laranja":"Vermelho"; }
+function getPerception(wl){ return(wl<400||wl>750)?"Muito baixa":(wl<420||wl>700)?"Baixa":(wl<450||wl>680)?"Média":"Alta"; }
+function wlToRGB(wl){
+  let r=0,g=0,b=0;
+  if(wl>=375&&wl<440){r=-(wl-440)/(440-375);b=1;}
+  else if(wl>=440&&wl<490){g=(wl-440)/(490-440);b=1;}
+  else if(wl>=490&&wl<510){g=1;b=-(wl-510)/(510-490);}
+  else if(wl>=510&&wl<580){r=(wl-510)/(580-510);g=1;}
+  else if(wl>=580&&wl<645){r=1;g=-(wl-645)/(645-580);}
+  else if(wl>=645&&wl<=775){r=1;}
+  let f=1;
+  if(wl>=375&&wl<420) f=0.3+0.7*(wl-375)/45;
+  else if(wl>=700&&wl<=775) f=0.3+0.7*(775-wl)/75;
+  r=Math.pow(r*f,.75); g=Math.pow(g*f,.75); b=Math.pow(b*f,.75);
+  const ri=Math.round(r*255),gi=Math.round(g*255),bi=Math.round(b*255);
+  return{ r,g,b, css:`rgb(${ri},${gi},${bi})`,
+    hex:`#${ri.toString(16).padStart(2,'0')}${gi.toString(16).padStart(2,'0')}${bi.toString(16).padStart(2,'0')}` };
+}
+
+// ══════════════════════════════════════════════
+//  THREE.JS SETUP
+// ══════════════════════════════════════════════
+const wrap=document.getElementById('canvas-wrap');
+function getSize(){ const r=wrap.getBoundingClientRect(); return{w:Math.floor(r.width),h:Math.floor(r.height)}; }
+const {w:W,h:H}=getSize();
+
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(W,H);
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+wrap.appendChild(renderer.domElement);
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x020307);
+scene.fog=new THREE.FogExp2(0x020307,0.013);
+
+const camera=new THREE.PerspectiveCamera(42,W/H,0.1,500);
+camera.position.set(0,0,10);
+
+// ── LUZES ──
+scene.add(new THREE.AmbientLight(0x080e28,0.7));
+const keyLight=new THREE.DirectionalLight(0xffffff,0.9);
+keyLight.position.set(6,8,6); keyLight.castShadow=true;
+scene.add(keyLight);
+const fillLight=new THREE.DirectionalLight(0x1a3388,0.4);
+fillLight.position.set(-6,-4,-5); scene.add(fillLight);
+const rimLight=new THREE.DirectionalLight(0x88aaff,0.6);
+rimLight.position.set(-2,3,-9); scene.add(rimLight);
+const emitLight=new THREE.PointLight(0x4488ff,6,16); scene.add(emitLight);
+const orbitLight=new THREE.PointLight(0x4488ff,2,10); scene.add(orbitLight);
+
+// ── GRUPO PRINCIPAL ──
+const cqdGroup=new THREE.Group();
+scene.add(cqdGroup);
+function diamToScale(d){ return 0.52+(d-1)/9*1.15; }
+
+// ── SHADER FRESNEL + REDE HEXAGONAL ──
+const fresnelVert=`
+  varying vec3 vNormal; varying vec3 vViewDir; varying vec3 vPosition;
+  void main(){
+    vNormal=normalize(normalMatrix*normal);
+    vec4 mvPos=modelViewMatrix*vec4(position,1.0);
+    vViewDir=normalize(-mvPos.xyz);
+    vPosition=position;
+    gl_Position=projectionMatrix*mvPos;
+  }`;
+
+// Fragment: estrutura hexagonal sp² real sobre a superfície esférica
+const fresnelFrag=`
+  uniform vec3  uColor;
+  uniform vec3  uEmissive;
+  uniform float uPulse;
+  varying vec3  vNormal; varying vec3 vViewDir; varying vec3 vPosition;
+
+  // Rede hexagonal sobre esfera (coordenadas esféricas)
+  float hexGrid(vec3 p){
+    vec3 n=normalize(p);
+    float lat=asin(clamp(n.y,-1.0,1.0));
+    float lon=atan(n.z,n.x);
+    // Frequência calibrada para simular rede sp2 do grafeno
+    float scale=22.0;
+    float u=lon*scale;
+    float v=lat*scale*1.732;
+    // Padrão hexagonal via funções de onda
+    float h1=cos(u);
+    float h2=cos(u*0.5+v*0.866);
+    float h3=cos(u*0.5-v*0.866);
+    float hex=max(max(h1,h2),h3);
+    return smoothstep(0.60,0.95,hex);
+  }
+
+  void main(){
+    float fresnel=pow(1.0-max(dot(vNormal,vViewDir),0.0),2.6);
+    float sss=pow(max(0.0,dot(vNormal,normalize(vec3(0.4,0.6,1.0)))),2.0)*0.4;
+
+    // Rede cristalina hexagonal
+    float lattice=hexGrid(vPosition);
+
+    // Camada base
+    vec3 base=uColor*(0.18+sss);
+
+    // Cor da rede (mais brilhante com emissão)
+    vec3 latticeColor=uEmissive*(0.55+uPulse*0.45)*lattice;
+
+    // Fresnel brilhante nas bordas
+    float rim=pow(fresnel,1.1)*(0.75+uPulse*0.5);
+    vec3 rimColor=uEmissive*rim*2.0;
+
+    // Pulso interno
+    vec3 innerGlow=uEmissive*uPulse*0.18;
+
+    // Composição final
+    vec3 col=base;
+    col=mix(col, uEmissive*(0.9+uPulse*0.4), fresnel*0.6);
+    col+=latticeColor;
+    col+=rimColor;
+    col+=innerGlow;
+
+    float alpha=0.84-fresnel*0.06;
+    gl_FragColor=vec4(col,alpha);
+  }`;
+
+const mainGeo=new THREE.SphereGeometry(1.6,128,128);
+const mainMat=new THREE.ShaderMaterial({
+  vertexShader:fresnelVert, fragmentShader:fresnelFrag,
+  uniforms:{
+    uColor:   {value:new THREE.Color(0.06,0.1,0.3)},
+    uEmissive:{value:new THREE.Color(0.15,0.45,1.0)},
+    uPulse:   {value:0.5},
+  },
+  transparent:true, depthWrite:false,
+});
+const mainSphere=new THREE.Mesh(mainGeo,mainMat);
+mainSphere.castShadow=true;
+cqdGroup.add(mainSphere);
+
+// ── HALOS DE GLOW ──
+const glowLayers=[];
+[{r:1.9,op:0.11,c:0x4488ff},{r:2.28,op:0.06,c:0x2255dd},{r:2.8,op:0.027,c:0x1133aa},{r:3.55,op:0.011,c:0x0a1a66}]
+.forEach(d=>{
+  const mat=new THREE.MeshBasicMaterial({color:d.c,transparent:true,opacity:d.op,side:THREE.BackSide,depthWrite:false});
+  const m=new THREE.Mesh(new THREE.SphereGeometry(d.r,48,48),mat);
+  cqdGroup.add(m); glowLayers.push({mat,base:d.op});
+});
+
+// ── NÚCLEO INTERIOR ──
+const innerMat=new THREE.MeshBasicMaterial({color:0x4488ff,transparent:true,opacity:0.06,side:THREE.BackSide,depthWrite:false});
+cqdGroup.add(new THREE.Mesh(new THREE.SphereGeometry(1.05,32,32),innerMat));
+
+// ══════════════════════════════════════════════
+//  ESTRUTURA CRISTALINA GRAFÍTICA 3D
+//  Rede hexagonal sp² real: hexágonos de carbono
+//  sobre casca esférica — sem orbitais, só átomos+ligações
+// ══════════════════════════════════════════════
+
+// Gera pontos em rede hexagonal projetados numa esfera
+// usando mapeamento cilíndrico + perturbação esférica
+function buildCrystalLattice(radius, rings){
+  const atoms=[];
+  const bonds=[];
+
+  // Parâmetro de rede grafeno: a=0.142 nm → normalizado para raio visual
+  // Em 3D: distribuímos hexágonos por latitude/longitude
+  const latStep = Math.PI / (rings*2);
+  const a = 0.52; // espaçamento angular base (unidades Three.js)
+
+  for(let iLat=0; iLat<rings*2; iLat++){
+    const phi = -Math.PI/2 + iLat*latStep + latStep*0.5;
+    const cosP = Math.cos(phi);
+    const nCols = Math.max(3, Math.round(2*Math.PI*cosP / (a/(radius*0.95))));
+    const lonStep = 2*Math.PI/nCols;
+
+    // Alternância hexagonal por linha (offset de meia célula)
+    const offset = (iLat%2===0) ? 0 : lonStep*0.5;
+
+    for(let iLon=0; iLon<nCols; iLon++){
+      const theta = offset + iLon*lonStep;
+      // Posição na esfera
+      const x=radius*Math.cos(phi)*Math.cos(theta);
+      const y=radius*Math.sin(phi);
+      const z=radius*Math.cos(phi)*Math.sin(theta);
+      atoms.push(new THREE.Vector3(x,y,z));
+    }
+  }
+  return atoms;
+}
+
+// Grupo de estrutura cristalina (separado para não rotacionar com o shader)
+const crystalGroup=new THREE.Group();
+cqdGroup.add(crystalGroup);
+
+// Átomos de carbono — esferas pequenas sobre a superfície
+const atomGeo=new THREE.SphereGeometry(0.028,8,8);
+let atomMeshes=[];
+
+function buildAtoms(diam){
+  // Remove átomos anteriores
+  atomMeshes.forEach(m=>crystalGroup.remove(m));
+  atomMeshes=[];
+
+  // Número de anéis proporcional ao diâmetro (mais átomos em CQDs maiores)
+  const rings=Math.round(3+diam*1.2);
+  const r=1.64;
+  const pts=buildCrystalLattice(r, rings);
+
+  pts.forEach(p=>{
+    const mat=new THREE.MeshPhongMaterial({
+      color:0x4a6699, emissive:0x0a1a33,
+      shininess:120, specular:0x8ab0ff
+    });
+    const m=new THREE.Mesh(atomGeo,mat);
+    m.position.copy(p);
+    crystalGroup.add(m);
+    atomMeshes.push(m);
+  });
+  return pts;
+}
+
+// Ligações C-C entre átomos próximos
+const bondMeshes=[];
+function buildBonds(pts, activeCol){
+  bondMeshes.forEach(m=>crystalGroup.remove(m));
+  bondMeshes.length=0;
+
+  const maxDist=0.62; // distância máxima para criar ligação
+  const bondGeo=new THREE.CylinderGeometry(0.008,0.008,1,5,1);
+
+  for(let i=0;i<pts.length;i++){
+    // Cada átomo conecta aos 3 vizinhos mais próximos (sp2)
+    const dists=[];
+    for(let j=0;j<pts.length;j++){
+      if(i===j) continue;
+      dists.push({j,d:pts[i].distanceTo(pts[j])});
+    }
+    dists.sort((a,b)=>a.d-b.d);
+    const neighbors=dists.slice(0,3).filter(x=>x.d<maxDist);
+
+    neighbors.forEach(nb=>{
+      if(nb.j<=i) return; // evita duplicatas
+      const a=pts[i], b=pts[nb.j];
+      const mid=new THREE.Vector3().addVectors(a,b).multiplyScalar(0.5);
+      const dir=new THREE.Vector3().subVectors(b,a);
+      const len=dir.length();
+      const mat=new THREE.MeshBasicMaterial({
+        color:activeCol, transparent:true, opacity:0.18, depthWrite:false
+      });
+      const m=new THREE.Mesh(bondGeo,mat);
+      m.position.copy(mid);
+      m.scale.set(1,len,1);
+      m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), dir.normalize());
+      crystalGroup.add(m);
+      bondMeshes.push(m);
+    });
+  }
+}
+
+// Inicializa com diâmetro padrão (575 nm → 3.2 nm)
+let crystalPts=buildAtoms(3.2);
+buildBonds(crystalPts, new THREE.Color(0.4,0.55,1.0));
+
+// ── FOTONES EMITIDOS ──
+const PHOTON_N=50;
+const photons=[];
+for(let i=0;i<PHOTON_N;i++){
+  const sz=0.026+Math.random()*0.02;
+  const pMat=new THREE.MeshBasicMaterial({color:0x4488ff,transparent:true,opacity:0,depthWrite:false});
+  const pM=new THREE.Mesh(new THREE.SphereGeometry(sz,8,8),pMat);
+  const hMat=new THREE.MeshBasicMaterial({color:0x4488ff,transparent:true,opacity:0,side:THREE.BackSide,depthWrite:false});
+  pM.add(new THREE.Mesh(new THREE.SphereGeometry(sz*2.8,8,8),hMat));
+  scene.add(pM);
+  photons.push({mesh:pM,mat:pMat,haloMat:hMat,
+    active:false,life:0,maxLife:55+Math.random()*60,
+    delay:Math.floor(Math.random()*100),frame:Math.floor(Math.random()*100),
+    speed:0.038+Math.random()*0.036,dir:new THREE.Vector3()});
+}
+
+// ── ESTRELAS ──
+const sv=[],sc=[];
+for(let i=0;i<3000;i++){
+  sv.push((Math.random()-.5)*400,(Math.random()-.5)*400,(Math.random()-.5)*400);
+  const b=0.3+Math.random()*0.7; sc.push(b,b,b);
+}
+const sGeo=new THREE.BufferGeometry();
+sGeo.setAttribute('position',new THREE.Float32BufferAttribute(sv,3));
+sGeo.setAttribute('color',new THREE.Float32BufferAttribute(sc,3));
+scene.add(new THREE.Points(sGeo,new THREE.PointsMaterial({size:0.055,vertexColors:true,transparent:true,opacity:0.4})));
+
+// ── NUVEM CARBONOSA (partículas difusas) ──
+const cpv=[];
+for(let i=0;i<150;i++){
+  const r=2.1+Math.random()*2.8, phi=Math.random()*Math.PI*2, th=Math.random()*Math.PI;
+  cpv.push(r*Math.sin(th)*Math.cos(phi),r*Math.cos(th),r*Math.sin(th)*Math.sin(phi));
+}
+const cpGeo=new THREE.BufferGeometry();
+cpGeo.setAttribute('position',new THREE.Float32BufferAttribute(cpv,3));
+cqdGroup.add(new THREE.Points(cpGeo,new THREE.PointsMaterial({color:0x2a3d55,size:0.038,transparent:true,opacity:0.25,depthWrite:false})));
+
+// ══════════════════════════════════════════════
+//  COR ATIVA
+// ══════════════════════════════════════════════
+let activeColor=new THREE.Color(0.95,0.75,0.0);
+
+// ══════════════════════════════════════════════
+//  ROTAÇÃO — pointer events
+// ══════════════════════════════════════════════
+let rotX=0.2,rotY=0,dragging=false,px=0,py=0,velX=0,velY=0;
+const cvs=renderer.domElement;
+cvs.style.cursor='grab';
+cvs.style.userSelect='none';
+cvs.style.webkitUserSelect='none';
+cvs.style.touchAction='none';
+
+cvs.addEventListener('pointerdown',e=>{
+  e.preventDefault(); dragging=true; px=e.clientX; py=e.clientY; velX=0; velY=0;
+  cvs.setPointerCapture(e.pointerId); cvs.style.cursor='grabbing';
+  document.getElementById('drag-hint').style.opacity='0';
+},{passive:false});
+cvs.addEventListener('pointermove',e=>{
+  if(!dragging) return; e.preventDefault();
+  const dx=e.clientX-px, dy=e.clientY-py;
+  velY=dx*0.007; velX=dy*0.007;
+  rotY+=velY; rotX+=velX;
+  rotX=Math.max(-1.4,Math.min(1.4,rotX));
+  px=e.clientX; py=e.clientY;
+},{passive:false});
+cvs.addEventListener('pointerup',  ()=>{ dragging=false; cvs.style.cursor='grab'; });
+cvs.addEventListener('pointercancel',()=>{ dragging=false; cvs.style.cursor='grab'; });
+window.addEventListener('resize',()=>{
+  const {w,h}=getSize(); camera.aspect=w/h; camera.updateProjectionMatrix(); renderer.setSize(w,h);
+});
+
+// ══════════════════════════════════════════════
+//  ANIMAÇÃO
+// ══════════════════════════════════════════════
+let frame=0;
+function animate(){
+  requestAnimationFrame(animate); frame++;
+  const t=frame*0.016;
+
+  // Inercia de rotação
+  if(!dragging){ velX*=0.92; velY*=0.92; rotY+=velY+0.003; rotX+=velX; rotX=Math.max(-1.4,Math.min(1.4,rotX)); }
+  cqdGroup.rotation.y=rotY;
+  cqdGroup.rotation.x=rotX;
+
+  // Pulso respiratório
+  const pulse =0.5+0.5*Math.sin(t*1.8);
+  const pulse2=0.5+0.5*Math.sin(t*2.3+1.2);
+  const breath=1.0+Math.sin(t*0.85)*0.011;
+  mainSphere.scale.setScalar(breath);
+  innerMat.opacity=0.05+pulse*0.07;
+  mainMat.uniforms.uPulse.value=pulse;
+
+  // Átomos da rede cristalina — leve pulsação de emissão
+  atomMeshes.forEach((m,i)=>{
+    const phase=Math.sin(t*2.2+i*0.18)*0.5+0.5;
+    m.material.emissive.setRGB(
+      activeColor.r*phase*0.25,
+      activeColor.g*phase*0.25,
+      activeColor.b*phase*0.25
+    );
+  });
+
+  // Ligações C-C pulsam em opacidade
+  const bondPulse=0.12+pulse*0.12;
+  bondMeshes.forEach(m=>{ if(m.material) m.material.opacity=bondPulse; });
+
+  // Luzes
+  emitLight.intensity=4.0+pulse*4.5;
+  orbitLight.position.set(Math.cos(t*0.7)*3.5,Math.sin(t*0.5)*2.0,Math.sin(t*0.7)*3.5);
+  orbitLight.intensity=1.5+pulse2*1.5;
+
+  // Halos
+  glowLayers.forEach((g,i)=>{ const p=0.5+0.5*Math.sin(t*1.8+i*0.7); g.mat.opacity=g.base*(0.6+p*0.7); });
+
+  // Fotones
+  photons.forEach(p=>{
+    p.frame++;
+    if(!p.active){
+      if(p.frame>=p.delay){
+        p.active=true; p.life=0;
+        p.dir.set(Math.random()-.5,Math.random()-.5,Math.random()-.5).normalize();
+        p.mesh.position.copy(p.dir.clone().multiplyScalar(1.65));
+        p.mat.color.copy(activeColor);
+        const hm=p.mesh.children[0]; if(hm&&hm.material) hm.material.color.copy(activeColor);
+      }
+    } else {
+      p.life++;
+      p.mesh.position.addScaledVector(p.dir,p.speed);
+      const t2=p.life/p.maxLife, fi=t2<0.1?t2/0.1:1, fo=t2>0.6?(1-t2)/0.4:1, op=0.88*fi*fo;
+      p.mat.opacity=op;
+      const hm=p.mesh.children[0]; if(hm&&hm.material) hm.material.opacity=op*0.2;
+      if(p.life>=p.maxLife){ p.active=false; p.frame=0; p.delay=Math.floor(Math.random()*70); p.mat.opacity=0; if(hm&&hm.material)hm.material.opacity=0; }
+    }
+  });
+
+  renderer.render(scene,camera);
+}
+animate();
+
+// ══════════════════════════════════════════════
+//  DIAGRAMA DE BANDAS
+// ══════════════════════════════════════════════
+function updateBandDiagram(wl,col,en){
+  const norm=(wl-375)/400;
+  const bcTop=18+norm*24, bcBot=bcTop+18;
+  const cb=document.getElementById('cond-band');
+  const cl=document.getElementById('cond-label');
+  if(cb) cb.setAttribute('y',bcTop);
+  if(cl) cl.setAttribute('y',bcTop+12);
+  const gl=document.getElementById('gap-line');
+  const gt=document.getElementById('gap-text');
+  if(gl){ gl.setAttribute('y1',bcBot); gl.setAttribute('y2','110'); }
+  const gapY=bcBot+(110-bcBot)*0.5;
+  if(gt){ gt.setAttribute('y',gapY+2); gt.textContent=`Eg = ${en.toFixed(2)} eV`; }
+  const el=document.getElementById('emit-line');
+  const et=document.getElementById('emit-tip');
+  const elab=document.getElementById('emit-label');
+  const ewl=document.getElementById('emit-wl');
+  const ec=document.getElementById('elec-excited');
+  if(el){ el.setAttribute('y1',bcBot); el.setAttribute('stroke',col.css); }
+  if(et){ et.setAttribute('fill',col.css); }
+  if(elab){ elab.setAttribute('fill',col.css); }
+  if(ewl){ ewl.textContent=`${Math.round(wl)} nm`; ewl.setAttribute('fill',col.css); }
+  if(ec){ ec.setAttribute('cy',bcTop+8); ec.setAttribute('fill',col.css); }
+  const spacing=8+norm*8;
+  ['e1-level','e2-level','e3-level'].forEach((id,i)=>{
+    const el2=document.getElementById(id);
+    if(el2){ const y=110-i*spacing; el2.setAttribute('y1',y); el2.setAttribute('y2',y); }
+  });
+}
+
+// ══════════════════════════════════════════════
+//  APLICAR COMPRIMENTO DE ONDA
+// ══════════════════════════════════════════════
+let lastDiam=3.2;
+function applyWL(wl){
+  const col  =wlToRGB(wl);
+  const diam =wlToDiameter(wl);
+  const en   =wlToEnergy(wl);
+  const freq =wlToFreq(wl);
+  const reg  =getRegion(wl);
+  const perc =getPerception(wl);
+
+  // ── Escala proporcional ao diâmetro ──
+  cqdGroup.scale.setScalar(diamToScale(diam));
+
+  // ── Rebuild estrutura cristalina quando diâmetro muda significativamente ──
+  if(Math.abs(diam-lastDiam)>0.45){
+    crystalPts=buildAtoms(diam);
+    buildBonds(crystalPts, new THREE.Color(col.r*0.6+0.2,col.g*0.6+0.2,col.b*0.6+0.2));
+    lastDiam=diam;
+  }
+
+  // ── Cor átomos e ligações ──
+  const tc=new THREE.Color(col.r,col.g,col.b);
+  activeColor.copy(tc);
+  atomMeshes.forEach(m=>{
+    m.material.color.setRGB(0.22+col.r*0.25, 0.3+col.g*0.18, 0.45+col.b*0.3);
+    m.material.specular.setRGB(col.r*0.6+0.3, col.g*0.6+0.3, col.b*0.6+0.5);
+  });
+  bondMeshes.forEach(m=>{ if(m.material) m.material.color.copy(tc); });
+
+  // ── Shader esfera ──
+  mainMat.uniforms.uColor.value.set(col.r*0.2,col.g*0.2,col.b*0.22);
+  mainMat.uniforms.uEmissive.value.copy(tc);
+  emitLight.color.copy(tc); orbitLight.color.copy(tc);
+  innerMat.color.copy(tc);
+  glowLayers.forEach(g=>g.mat.color.copy(tc));
+  photons.forEach(p=>{ p.mat.color.copy(tc); const hm=p.mesh.children[0]; if(hm&&hm.material)hm.material.color.copy(tc); });
+
+  // ── UI PAINEL ──
+  const css=col.css;
+  document.getElementById('header-dot').style.cssText=`width:10px;height:10px;border-radius:50%;background:${css};box-shadow:0 0 12px ${css};transition:background .4s,box-shadow .4s;flex-shrink:0;`;
+  document.getElementById('header-size').textContent=`d = ${diam.toFixed(1).replace('.',',')} nm`;
+  document.getElementById('header-size').style.color=css;
+
+  document.getElementById('badge-wl').innerHTML=`${wl}<span class="unit"> nm</span>`;
+  document.getElementById('badge-diam').innerHTML=`${diam.toFixed(1).replace('.',',')}<span class="unit"> nm</span>`;
+  document.getElementById('badge-diam').style.color=css;
+
+  const disp=document.getElementById('wl-display');
+  disp.innerHTML=`${wl} <span style="font-size:16px;color:var(--muted)">nm</span>`;
+  disp.style.color=css; disp.style.textShadow=`0 0 18px ${css}80`;
+  const re=document.getElementById('wl-region'); re.textContent=reg; re.style.color=css;
+
+  document.getElementById('card-diam').innerHTML=`${diam.toFixed(1).replace('.',',')}<span class="unit"> nm</span>`;
+  document.getElementById('card-energy').innerHTML=`${en.toFixed(2).replace('.',',')}<span class="unit"> eV</span>`;
+  document.getElementById('card-freq').innerHTML=`${freq.toFixed(2).replace('.',',')}<span class="unit"> ×10¹⁴</span>`;
+  document.getElementById('card-bg').innerHTML=`${en.toFixed(2).replace('.',',')}<span class="unit"> eV</span>`;
+  document.querySelectorAll('.info-card .val').forEach(el=>el.style.color=css);
+
+  document.getElementById('color-swatch').style.cssText=`width:44px;height:44px;border-radius:50%;flex-shrink:0;transition:background .25s,box-shadow .25s;background:${css};box-shadow:0 0 20px ${css},0 0 40px ${css}44;`;
+  document.getElementById('sw-region').textContent=reg; document.getElementById('sw-region').style.color=css;
+  document.getElementById('sw-rgb').textContent=col.hex; document.getElementById('sw-rgb').style.color=css;
+  document.getElementById('sw-perc').textContent=perc;
+
+  const pct=(wl-375)/400*100;
+  document.getElementById('spectrum-marker').style.left=pct+'%';
+  document.getElementById('wl-slider').style.background=`linear-gradient(to right,${css} ${pct}%,#0d1430 ${pct}%)`;
+
+  // Teoria de bandas texto
+  const isSmall=diam<4.5;
+  document.getElementById('theory-size').textContent=isSmall?'pequenos':'grandes';
+  document.getElementById('theory-size').style.color=css;
+  document.getElementById('theory-color').textContent=isSmall?'azul':'vermelho';
+  document.getElementById('theory-color').style.color=css;
+  document.getElementById('note-diam').textContent=`${diam.toFixed(1).replace('.',',')} nm`;
+  document.getElementById('note-diam').style.color=css;
+  document.getElementById('note-gap').textContent=`Eg ≈ ${en.toFixed(2).replace('.',',')} eV`;
+  document.getElementById('note-gap').style.color=css;
+
+  updateBandDiagram(wl,col,en);
+  updateEmBar(wl);
+}
+
+// ══════════════════════════════════════════════
+//  BARRA DE EMISSÃO
+// ══════════════════════════════════════════════
+const emBar=document.getElementById('emission-bar');
+const EM=120;
+const emCols=Array.from({length:EM},()=>{ const d=document.createElement('div'); d.className='em-col'; emBar.appendChild(d); return d; });
+function updateEmBar(wl){
+  emCols.forEach((d,i)=>{
+    const cwl=375+(i/(EM-1))*400;
+    const cc=wlToRGB(cwl);
+    const h=Math.exp(-0.5*((cwl-wl)/26)**2);
+    d.style.height=Math.max(2,h*56)+'px';
+    d.style.background=cc.css;
+    d.style.opacity=(0.18+h*0.82).toString();
+  });
+}
+
+// ══════════════════════════════════════════════
+//  PRESETS
+// ══════════════════════════════════════════════
+const PRESETS=[{wl:405},{wl:450},{wl:520},{wl:575},{wl:620},{wl:680}];
+const presetsEl=document.getElementById('presets');
+PRESETS.forEach(pr=>{
+  const c=wlToRGB(pr.wl);
+  const btn=document.createElement('button'); btn.className='preset-btn';
+  btn.textContent=pr.wl+' nm';
+  btn.style.cssText=`background:#050810;border:1px solid ${c.css};color:${c.css};`;
+  btn.addEventListener('click',()=>{
+    document.getElementById('wl-slider').value=pr.wl; applyWL(pr.wl);
+    presetsEl.querySelectorAll('.preset-btn').forEach(b=>b.style.background='#050810');
+    btn.style.background=c.css+'28';
+  });
+  presetsEl.appendChild(btn);
+});
+
+// ══════════════════════════════════════════════
+//  SLIDER
+// ══════════════════════════════════════════════
+document.getElementById('wl-slider').addEventListener('input',function(){ applyWL(parseInt(this.value)); });
+
+// INIT
+applyWL(575);
+</script>
+</body>
+</html>
